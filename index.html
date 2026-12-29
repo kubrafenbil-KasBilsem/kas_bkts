@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Bayi Stok Sayım — BKTS Karşılaştırma</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       background:#f1f5f9;color:#0f172a;padding-bottom:120px}
+  header{position:sticky;top:0;z-index:20;background:#0f766e;color:#fff;
+         padding:10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+  header .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  header h1{font-size:15px;margin:0;font-weight:600}
+  header .badge{background:rgba(255,255,255,.22);padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;white-space:nowrap}
+  .tabs{display:flex;gap:6px;margin-top:10px}
+  .tabs button{flex:1;border:0;background:rgba(255,255,255,.16);color:#fff;
+        padding:9px 6px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+  .tabs button.on{background:#fff;color:#0f766e}
+  main{padding:12px;max-width:1000px;margin:0 auto}
+  .card{background:#fff;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .card h2{font-size:13px;margin:0 0 10px;color:#475569;text-transform:uppercase;letter-spacing:.5px;
+           display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  video{width:100%;border-radius:12px;background:#000;display:block;aspect-ratio:4/3;object-fit:cover}
+  #camWrap{position:relative}
+  #camWrap .off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+       color:#94a3b8;font-size:13px;background:#0b1220;border-radius:12px;text-align:center;padding:16px}
+  .btn{border:0;border-radius:11px;padding:11px 14px;font-size:13.5px;font-weight:600;
+       cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:active{transform:scale(.98)}
+  .btn-primary{background:#0f766e;color:#fff;width:100%}
+  .btn-stop{background:#b91c1c;color:#fff;width:100%}
+  .btn-ghost{background:#e2e8f0;color:#0f172a}
+  .btn-sm{padding:8px 11px;font-size:12px;border-radius:9px}
+  .btn-ok{background:#059669;color:#fff;width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:140px}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;
+       font-size:14px;font-family:inherit;background:#fff;color:#0f172a}
+  textarea{resize:vertical;min-height:110px;font-family:ui-monospace,monospace;font-size:12px}
+  input:focus,select:focus,textarea:focus{outline:2px solid #0f766e;outline-offset:-1px;border-color:transparent}
+  label{display:block;font-size:11px;color:#64748b;margin:0 0 4px 2px;font-weight:700;
+        text-transform:uppercase;letter-spacing:.3px}
+  .field{margin-bottom:10px}
+  .file-btn{position:relative;overflow:hidden;display:block}
+  .file-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;font-size:100px}
+  .file-btn span{display:block;text-align:center;pointer-events:none}
+  .upload-status{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:12.5px;
+                 font-weight:600;line-height:1.5;display:none;word-break:break-word}
+  .upload-status.show{display:block}
+  .upload-status.info{background:#dbeafe;color:#1e40af}
+  .upload-status.ok{background:#dcfce7;color:#166534}
+  .upload-status.err{background:#fee2e2;color:#991b1b}
+  .upload-status.warn{background:#fef9c3;color:#854d0e}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:10px;color:#64748b;text-transform:uppercase;letter-spacing:.4px;
+     padding:6px;border-bottom:1px solid #e2e8f0;font-weight:700;background:#f8fafc}
+  td{padding:7px 6px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  .mono{font-family:ui-monospace,monospace;font-size:11px;color:#334155;white-space:nowrap}
+  .del{width:28px;height:28px;border-radius:8px;border:0;background:#fee2e2;color:#b91c1c;
+       font-size:13px;font-weight:700;cursor:pointer}
+  .empty{text-align:center;color:#94a3b8;font-size:13px;padding:24px 10px}
+  footer{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;
+         padding:9px 12px;display:flex;gap:8px;align-items:center;z-index:20;
+         box-shadow:0 -2px 12px rgba(0,0,0,.08);flex-wrap:wrap}
+  footer .stat{font-size:12px;color:#334155;font-weight:600;line-height:1.25;min-width:170px}
+  footer .stat b{color:#0f766e;font-size:15px}
+  #toast{position:fixed;left:50%;top:64px;transform:translate(-50%,-16px);
+         background:#0f172a;color:#fff;padding:10px 14px;border-radius:11px;font-size:13px;
+         font-weight:600;opacity:0;pointer-events:none;transition:.22s;z-index:50;max-width:92vw;
+         text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.warn{background:#b45309}
+  #toast.err{background:#b91c1c}
+  #toast.ok{background:#0f766e}
+  .preview{font-family:ui-monospace,monospace;font-size:12px;padding:9px;
+           background:#f8fafc;border-radius:8px;word-break:break-all;line-height:1.55;
+           border:1px dashed #cbd5e1;min-height:44px}
+  .preview mark{background:#fde68a;padding:2px 4px;border-radius:3px;font-weight:700}
+  .hint{font-size:11px;color:#64748b;margin-top:4px;line-height:1.45}
+  .tab-content{display:none}
+  .tab-content.on{display:block}
+  .map-table{width:100%;font-size:12px}
+  .map-table th,.map-table td{padding:5px 4px}
+  .map-table select{padding:6px 8px;font-size:12px}
+  .stat-badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
+  .b-green{background:#dcfce7;color:#166534}
+  .b-red{background:#fee2e2;color:#991b1b}
+  .b-yellow{background:#fef9c3;color:#854d0e}
+  .b-orange{background:#ffedd5;color:#9a3412}
+  .sec{border-left:4px solid #cbd5e1;padding-left:10px;margin:14px 0}
+  .sec.s-red{border-color:#dc2626}
+  .sec.s-yellow{border-color:#ca8a04}
+  .sec.s-orange{border-color:#ea580c}
+  .sec.s-green{border-color:#16a34a}
+  .sec h3{margin:0 0 6px;font-size:14px}
+  .sec table{font-size:12px}
+  .kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+  .kpi .k{background:#f8fafc;border-radius:10px;padding:10px}
+  .kpi .k .v{font-size:20px;font-weight:800}
+  .kpi .k .l{font-size:11px;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+  .k.r .v{color:#dc2626}
+  .k.y .v{color:#ca8a04}
+  .k.o .v{color:#ea580c}
+  .k.g .v{color:#16a34a}
+  .prod-summary{background:#f8fafc;border-radius:10px;padding:10px;margin-bottom:8px;border-left:4px solid #cbd5e1}
+  .prod-summary.ok{border-color:#16a34a}
+  .prod-summary.miss{border-color:#dc2626}
+  .prod-summary.extra{border-color:#ca8a04}
+  .prod-summary .ph{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;margin-bottom:4px}
+  .prod-summary .pnums{display:flex;gap:12px;font-size:12px;color:#475569;margin-bottom:6px;flex-wrap:wrap}
+  .prod-summary .serial-list{font-family:ui-monospace,monospace;font-size:11px;color:#475569;
+       background:#fff;padding:6px 8px;border-radius:6px;line-height:1.6;word-break:break-all}
+  .prod-summary .serial-list .s-miss{color:#dc2626;font-weight:700}
+  .prod-summary .serial-list .s-extra{color:#ca8a04;font-weight:700}
+  @media (max-width:520px){.hide-sm{display:none} th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <h1>Stok Sayım &amp; BKTS Karşılaştırma</h1>
+    <div class="badge" id="hdrBadge">—</div>
+  </div>
+  <div class="tabs">
+    <button id="tabBtn-scan" class="on">Fiziki</button>
+    <button id="tabBtn-bkts">BKTS</button>
+    <button id="tabBtn-report">Rapor</button>
+  </div>
+</header>
+
+<main>
+
+<section id="tab-scan" class="tab-content on">
+  <div class="card">
+    <h2>Kamera</h2>
+    <div id="camWrap">
+      <video id="video" playsinline muted></video>
+      <div class="off" id="camOff">Kamera kapalı</div>
+    </div>
+    <div style="margin-top:10px">
+      <button class="btn btn-primary" id="btnCam">Kamerayı Başlat</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>Manuel Giriş</span>
+      <button class="btn btn-ghost btn-sm" id="btnLoadDemo">Örnek Veri</button>
+    </h2>
+    <div class="row">
+      <div class="field">
+        <label>Seri No / GS1</label>
+        <input id="manSerial" placeholder="SN-001">
+      </div>
+      <div class="field">
+        <label>GTIN</label>
+        <input id="manGtin" placeholder="08690001000014">
+      </div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Ürün Adı</label><input id="manName"></div>
+      <div class="field"><label>Lot</label><input id="manLot"></div>
+      <div class="field"><label>SKT</label><input id="manExp"></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-ok" id="btnAddManual">Ekle</button>
+      <button class="btn btn-ghost" id="btnMatchGtin" style="flex:0 0 auto">GTIN Eşleştir</button>
+      <button class="btn btn-ghost" id="btnClearUnits" style="color:#b91c1c;flex:0 0 auto">Temizle</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Seri No Ayarları</h2>
+    <div class="field">
+      <label>Kaynak</label>
+      <select id="serialMode">
+        <option value="gs1">GS1 AI 21</option>
+        <option value="pos">Pozisyon</option>
+        <option value="regex">Regex</option>
+        <option value="full">Tamamı</option>
+      </select>
+    </div>
+    <div id="posFields" style="display:none">
+      <div class="row">
+        <div class="field"><label>Başlangıç</label><input type="number" id="posStart" min="0" value="0"></div>
+        <div class="field"><label>Uzunluk</label><input type="number" id="posLen" min="1" value="15"></div>
+      </div>
+    </div>
+    <div id="regexField" style="display:none">
+      <div class="field"><label>Regex</label><input id="regexPattern" placeholder="21([A-Z0-9]+)"></div>
+    </div>
+    <div class="field">
+      <label>Önizleme</label>
+      <div class="preview" id="preview">—</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Sayım Listesi</h2>
+    <div class="field">
+      <label>Varsayılan Ürün Adı</label>
+      <input id="currentProduct">
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th style="width:28px">#</th><th>Seri No</th><th>Ürün</th>
+          <th>Lot</th><th class="hide-sm">SKT</th><th style="width:32px"></th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="emptyMsg">Kayıt yok</div>
+  </div>
+</section>
+
+<section id="tab-bkts" class="tab-content">
+  <div class="card">
+    <h2>BKTS İçe Aktar</h2>
+    <div class="field">
+      <label>CSV / TSV / TXT Dosyası</label>
+      <label class="file-btn btn btn-primary">
+        <input type="file" id="fileInput" accept=".csv,.txt,.tsv">
+        <span>Dosya Seç</span>
+      </label>
+      <div class="upload-status" id="uploadStatus"></div>
+    </div>
+    <div class="field" style="margin-top:14px">
+      <label>CSV / TSV Yapıştır</label>
+      <textarea id="pasteArea" placeholder="Ürün;GTIN;Lot;SKT;Miktar;Seri No"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn btn-ghost btn-sm" id="btnParsePaste">Ayrıştır</button>
+        <button class="btn btn-ghost btn-sm" id="btnLoadDemoBkts">Örnek BKTS</button>
+        <button class="btn btn-ghost btn-sm" id="btnClearBkts" style="color:#b91c1c">Temizle</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="bktsMapCard" style="display:none">
+    <h2>Kolon Eşleştirme</h2>
+    <div id="bktsMapTable"></div>
+    <div style="margin-top:10px"><button class="btn btn-ok" id="btnApplyMap">Uygula</button></div>
+  </div>
+
+  <div class="card" id="bktsPreviewCard" style="display:none">
+    <h2>BKTS Stoğu <span class="stat-badge b-green" id="bktsCountBadge">0</span></h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr>
+          <th>Ürün</th><th>GTIN</th><th>Lot</th><th class="hide-sm">SKT</th>
+          <th style="text-align:right">Miktar</th><th>Seri No</th>
+        </tr></thead>
+        <tbody id="bktsTbody"></tbody>
+      </table>
+    </div>
+    <div class="hint" id="bktsModeHint"></div>
+  </div>
+</section>
+
+<section id="tab-report" class="tab-content">
+  <div class="card">
+    <h2>Karşılaştırma</h2>
+    <div class="row">
+      <button class="btn btn-primary" id="btnCompare">Karşılaştır</button>
+      <button class="btn btn-ghost btn-sm" id="btnExportReport" style="flex:0 0 auto">CSV</button>
+    </div>
+  </div>
+  <div class="card" id="reportCard" style="display:none">
+    <h2>Rapor</h2>
+    <div class="kpi" id="reportKpi"></div>
+    <div id="reportBody"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="stat" style="flex:1;min-width:170px">
+    <b id="fUnits">0</b> fiziki &nbsp;•&nbsp; <b id="fBkts">0</b> BKTS
+  </div>
+  <button class="btn btn-ghost btn-sm" id="btnExportJson">JSON</button>
+  <label class="file-btn btn btn-ghost btn-sm" style="margin:0">
+    <input type="file" id="jsonInput" accept=".json,application/json">
+    <span>JSON Yükle</span>
+  </label>
+  <button class="btn btn-ghost btn-sm" id="btnExportPhysical">Fiziki CSV</button>
+</footer>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+const UNITS_KEY='bkts_units_v2', BKTS_KEY='bkts_bkts_v2', CONF_KEY='bkts_conf_v2';
+let units=[], bkts=[], bktsRawRows=[], bktsRawHeaders=[], bktsMap={};
+let config={serialMode:'gs1',posStart:0,posLen:15,regexPattern:'(\\d{8})',regexGroup:1};
+let lastRawCode='', report=null;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function loadAll(){
+  try{units=JSON.parse(localStorage.getItem(UNITS_KEY)||'[]')}catch(e){units=[]}
+  if(!Array.isArray(units))units=[];
+  try{bkts=JSON.parse(localStorage.getItem(BKTS_KEY)||'[]')}catch(e){bkts=[]}
+  if(!Array.isArray(bkts))bkts=[];
+  try{const c=JSON.parse(localStorage.getItem(CONF_KEY)||'{}');if(c&&typeof c==='object')config=Object.assign(config,c)}catch(e){}
+}
+function saveUnits(){try{localStorage.setItem(UNITS_KEY,JSON.stringify(units))}catch(e){}}
+function saveBkts(){try{localStorage.setItem(BKTS_KEY,JSON.stringify(bkts))}catch(e){}}
+function saveConfig(){try{localStorage.setItem(CONF_KEY,JSON.stringify(config))}catch(e){}}
+
+let toastTimer;
+function toast(msg,cls){
+  const t=$('toast'); t.textContent=msg; t.className='show'+(cls?' '+cls:'');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.className='',cls==='err'?4200:2400);
+}
+function setUploadStatus(cls,html){
+  const el=$('uploadStatus'); el.className='upload-status show '+cls; el.innerHTML=html;
+}
+
+const FNC1='\u001d';
+const FIXED_AI={'00':18,'01':14,'02':14,'11':6,'12':6,'13':6,'15':6,'16':6,'17':6,'20':2,'41':13};
+function parseGS1(raw){
+  let s=String(raw||'').replace(/^\][A-Za-z]\d/,'');
+  const out={}; let i=0,guard=0;
+  while(i<s.length&&guard++<60){
+    if(s[i]===FNC1){i++;continue}
+    const ai2=s.substr(i,2); if(!/^\d{2}$/.test(ai2))break;
+    let ai=ai2,len=null;
+    if(/^3[1-6]/.test(ai2)&&/^3[1-6]\d\d$/.test(s.substr(i,4))){ai=s.substr(i,4);len=6}
+    if(len===null&&FIXED_AI[ai]!==undefined)len=FIXED_AI[ai];
+    if(len!==null){out[ai]=s.substr(i+ai.length,len);i+=ai.length+len}
+    else{const rest=s.substr(i+ai.length);const idx=rest.indexOf(FNC1);
+      const val=idx>=0?rest.slice(0,idx):rest; out[ai]=val;i+=ai.length+val.length+(idx>=0?1:0)}
+  }
+  return out;
+}
+function parseGS1Smart(raw){
+  const s=String(raw||'').replace(/^\][A-Za-z]\d/,'');
+  const out=parseGS1(s);
+  const ai21=out['21']||'';
+  if(ai21.length>20||(!out['17']&&ai21.length>10)){
+    let m=ai21.match(/^(.*?)(17\d{6})(10.+)$/); if(m){out['21']=m[1];out['17']=m[2].slice(2);out['10']=m[3].slice(2);return out}
+    m=ai21.match(/^(.*?)(17\d{6})$/); if(m){out['21']=m[1];out['17']=m[2].slice(2);return out}
+    m=ai21.match(/^(.*?)(10.+)$/); if(m){out['21']=m[1];out['10']=m[2].slice(2);return out}
+  }
+  return out;
+}
+function expToDate(v){
+  if(!v||v.length<6||!/^\d{6}$/.test(v))return '';
+  const yy=+v.substr(0,2),mm=+v.substr(2,2),dd=+v.substr(4,2);
+  if(!mm||mm>12)return '';
+  const d=dd===0?new Date(2000+yy,mm,0):new Date(2000+yy,mm-1,dd);
+  return isNaN(d)?'':d.toLocaleDateString('tr-TR');
+}
+function normalizeSKT(v){
+  if(v==null||v==='')return '';
+  if(v instanceof Date)return String(v.getDate()).padStart(2,'0')+'.'+String(v.getMonth()+1).padStart(2,'0')+'.'+v.getFullYear();
+  const s=String(v).trim();
+  const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m)return m[3]+'.'+m[2]+'.'+m[1];
+  return s.replace(/\//g,'.');
+}
+function extractFromRaw(raw){
+  const s=String(raw||'').trim();
+  const g=parseGS1Smart(s);
+  let gtin=g['01']||'',lot=g['10']||'',exp=expToDate(g['17']||''),serial='',reason='';
+  if(config.serialMode==='gs1'){serial=g['21']||(s.startsWith('SN-')?s:'');if(!serial)reason='GS1 AI 21';}
+  else if(config.serialMode==='pos'){const st=Math.max(0,config.posStart|0),ln=Math.max(1,config.posLen|0);serial=st+ln<=s.length?s.substr(st,ln):'';if(!serial)reason='Pozisyon';}
+  else if(config.serialMode==='regex'){try{const m=s.match(new RegExp(config.regexPattern));serial=m?(m[config.regexGroup|0]??m[0]??''):'';if(!serial)reason='Regex';}catch(e){reason='Regex';}}
+  else serial=s;
+  return{gtin,lot,exp,serial,raw:s,reason};
+}
+
+function buildGtinIndex(){
+  const idx=new Map();
+  bkts.forEach(b=>{if(!b.gtin)return;if(!idx.has(b.gtin))idx.set(b.gtin,[]);idx.get(b.gtin).push(b)});
+  return idx;
+}
+function resolveProductByGtin(gtin,lot='',exp=''){
+  if(!gtin)return null;
+  const matches=bkts.filter(b=>b.gtin===gtin);
+  if(!matches.length)return null;
+  return matches.find(m=>m.name&&(!lot||m.lot===lot)&&(!exp||m.exp===exp))||matches.find(m=>m.name)||matches[0];
+}
+function matchAllUnitsByGtin(){
+  if(!bkts.length){toast('BKTS boş','warn');return}
+  let updated=0;
+  units.forEach(u=>{if(!u.gtin)return;const hit=resolveProductByGtin(u.gtin,u.lot,u.exp);if(hit&&hit.name&&u.name!==hit.name){u.name=hit.name;updated++}});
+  saveUnits(); renderUnits(); toast(updated+' satır','ok');
+}
+function addUnit(raw,override={}){
+  const info=extractFromRaw(raw);
+  const serial=(override.serial||info.serial||'').trim();
+  if(!serial)return{ok:false,reason:info.reason||'Seri no'};
+  if(units.some(u=>u.serial===serial))return{ok:false,reason:'Tekrar: '+serial,dup:true};
+  const gtin=(override.gtin||info.gtin||'').replace(/\D/g,'');
+  const lot=(override.lot||info.lot||'').trim();
+  const exp=normalizeSKT(override.exp||info.exp||'');
+  let name=(override.name||($('currentProduct')&&$('currentProduct').value.trim())||'');
+  if(!name&&gtin){const hit=resolveProductByGtin(gtin,lot,exp)||units.find(u=>u.gtin===gtin&&u.name);if(hit&&hit.name)name=hit.name}
+  const unit={serial,gtin,lot,exp,name,raw:info.raw||serial,time:Date.now()};
+  units.push(unit); saveUnits(); return{ok:true,unit};
+}
+function renderUnits(){
+  const tb=$('tbody');
+  if(!units.length){tb.innerHTML='';$('emptyMsg').style.display='block'}
+  else{
+    $('emptyMsg').style.display='none';
+    const gtinIdx=buildGtinIndex();
+    tb.innerHTML=units.map((u,i)=>{
+      const gCount=u.gtin?(gtinIdx.get(u.gtin)||[]).length:0;
+      const gTag=u.gtin?`${esc(u.gtin)}${gCount>1?' ('+gCount+')':''}`:'';
+      return `<tr><td style="color:#94a3b8;font-size:10px">${i+1}</td><td class="mono" style="font-weight:700">${esc(u.serial)}</td><td><input class="nm" data-name="${i}" value="${esc(u.name)}" style="width:100%;border:1px solid transparent;background:transparent;padding:5px;font-size:13px;font-weight:600;border-radius:8px"><div style="font-size:10px;color:#94a3b8;font-family:ui-monospace,monospace;padding:0 5px">${gTag}</div></td><td class="mono">${esc(u.lot||'-')}</td><td class="mono hide-sm">${esc(u.exp||'-')}</td><td><button class="del" data-act="del" data-i="${i}">✕</button></td></tr>`;
+    }).join('');
+  }
+  $('fUnits').textContent=units.length; $('hdrBadge').textContent=units.length+' / '+bkts.length;
+}
+
+function parseCSV(text){
+  text=String(text||'').replace(/^\uFEFF/,'');
+  const first=text.split(/\r?\n/)[0]||''; let delim=',',best=0;
+  [';','\t',','].forEach(d=>{const n=first.split(d).length;if(n>best){best=n;delim=d}});
+  const rows=[]; let row=[],field='',inQ=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i],n=text[i+1];
+    if(inQ){if(c==='"'&&n==='"'){field+='"';i++}else if(c==='"')inQ=false;else field+=c}
+    else{if(c==='"')inQ=true;else if(c===delim){row.push(field);field=''}else if(c==='\r'){}else if(c==='\n'){row.push(field);rows.push(row);row=[];field=''}else field+=c}
+  }
+  if(field||row.length){row.push(field);rows.push(row)}
+  return rows.filter(r=>r.some(c=>String(c||'').trim()!==''));
+}
+function findHeaderRow(rows){
+  for(let i=0;i<Math.min(rows.length,80);i++){
+    const joined=(rows[i]||[]).map(c=>String(c||'').toLowerCase()).join('|'); let hits=0;
+    if(/gtin/.test(joined))hits++; if(/seri.?no/.test(joined))hits++; if(/karekod/.test(joined))hits++;
+    if(/son.?kullan/.test(joined))hits++; if(/şarj|sarj|lot/.test(joined))hits++; if(/bkü|bku/.test(joined))hits++;
+    if(hits>=3)return i;
+  }
+  return rows.length?0:-1;
+}
+function autoDetectMap(headers){
+  const h=headers.map(x=>String(x||'').toLowerCase().trim());
+  const find=pats=>{for(const p of pats){const i=h.findIndex(x=>p.test(x)&&x.length>0);if(i>=0)return i}return -1};
+  return{name:find([/bkü/i,/ürün/i,/ad[ıi]/i,/name/i]),gtin:find([/gtin/i,/barkod/i,/ean/i]),lot:find([/şarj|sarj|lot|parti/i]),exp:find([/son.?kullan|skt|exp/i]),qty:find([/miktar|adet|stok|qty/i]),serial:find([/seri.?no|serial/i])};
+}
+function processUploadedRows(rows,label){
+  const hi=findHeaderRow(rows); if(hi<0){setUploadStatus('err','—');return}
+  bktsRawHeaders=rows[hi].map(h=>String(h||'').trim()); bktsRawRows=[rows[hi],...rows.slice(hi+1)];
+  bktsMap=autoDetectMap(bktsRawHeaders); renderBktsMap(); setUploadStatus('ok',`${label}: <b>${bktsRawRows.length-1}</b>`);
+}
+function renderBktsMap(){
+  const fields=[['name','Ürün'],['gtin','GTIN'],['lot','Lot'],['exp','SKT'],['qty','Miktar'],['serial','Seri No']];
+  const sample=bktsRawRows[1]||[];
+  $('bktsMapTable').innerHTML=`<table class="map-table"><thead><tr><th>Alan</th><th>Kolon</th><th class="hide-sm">Örnek</th></tr></thead><tbody>`+
+    fields.map(([k,lbl])=>{
+      const sel=bktsMap[k]??-1;
+      const opts=['<option value="-1">—</option>'].concat(bktsRawHeaders.map((h,i)=>`<option value="${i}" ${i===sel?'selected':''}>[${i}] ${esc(h||'-')}</option>`)).join('');
+      return `<tr><td><b>${lbl}</b></td><td><select data-field="${k}">${opts}</select></td><td class="hide-sm mono">${esc(sel>=0?sample[sel]:'')}</td></tr>`;
+    }).join('')+'</tbody></table>';
+  $('bktsMapCard').style.display='block';
+}
+function applyMap(){
+  document.querySelectorAll('#bktsMapTable select').forEach(s=>bktsMap[s.dataset.field]=+s.value);
+  bkts=[];
+  bktsRawRows.slice(1).forEach(r=>{
+    const get=k=>bktsMap[k]<0?'':String(r[bktsMap[k]]||'').trim();
+    const item={name:get('name'),gtin:get('gtin').replace(/\D/g,''),lot:get('lot'),exp:normalizeSKT(get('exp')),qty:parseInt(get('qty'),10)||0,serial:get('serial')};
+    if(item.name||item.gtin||item.serial||item.lot)bkts.push(item);
+  });
+  saveBkts(); renderBkts(); $('bktsMapCard').style.display='none'; toast(bkts.length+'','ok');
+}
+function renderBkts(){
+  $('fBkts').textContent=bkts.length; $('hdrBadge').textContent=units.length+' / '+bkts.length;
+  if(!bkts.length){$('bktsPreviewCard').style.display='none';return}
+  $('bktsPreviewCard').style.display='block'; $('bktsCountBadge').textContent=bkts.length;
+  $('bktsModeHint').textContent=bkts.some(b=>b.serial)?'Birim':'Toplam';
+  $('bktsTbody').innerHTML=bkts.slice(0,200).map(b=>`<tr><td>${esc(b.name||'-')}</td><td class="mono">${esc(b.gtin||'-')}</td><td class="mono">${esc(b.lot||'-')}</td><td class="mono hide-sm">${esc(b.exp||'-')}</td><td style="text-align:right;font-weight:700">${b.qty||'-'}</td><td class="mono">${esc(b.serial||'-')}</td></tr>`).join('');
+}
+
+function compare(){
+  if(!units.length){toast('Fiziki boş','warn');return}
+  if(!bkts.length){toast('BKTS boş','warn');return}
+  report=bkts.some(b=>b.serial)?compareBySerial():compareByAggregate();
+  renderReport(); $('reportCard').style.display='block'; switchTab('report');
+}
+function compareBySerial(){
+  const bMap=new Map(),pMap=new Map();
+  bkts.forEach(b=>{if(b.serial)bMap.set(b.serial,b)}); units.forEach(u=>pMap.set(u.serial,u));
+  const matched=[],missing=[],extra=[];
+  bMap.forEach((b,sn)=>{const p=pMap.get(sn);if(!p)missing.push({serial:sn,name:b.name,gtin:b.gtin,lot:b.lot,exp:b.exp,sysQty:1,physQty:0});else matched.push({serial:sn,name:b.name||p.name,gtin:b.gtin||p.gtin,lot:b.lot||p.lot,exp:b.exp||p.exp,sysQty:1,physQty:1})});
+  pMap.forEach((u,sn)=>{if(!bMap.has(sn))extra.push({serial:sn,name:u.name,gtin:u.gtin,lot:u.lot,exp:u.exp,sysQty:0,physQty:1})});
+  const groups=new Map();
+  const ensure=x=>{const k=x.gtin||x.name||'-';if(!groups.has(k))groups.set(k,{name:x.name||x.gtin||'-',sys:0,phys:0,missingSerials:[],extraSerials:[]});return groups.get(k)};
+  matched.forEach(x=>{const g=ensure(x);g.sys++;g.phys++}); missing.forEach(x=>{const g=ensure(x);g.sys++;g.missingSerials.push(x.serial)}); extra.forEach(x=>{const g=ensure(x);g.phys++;g.extraSerials.push(x.serial)});
+  return{mode:'serial',matched,missing,extra,diff:[],groups:[...groups.values()]};
+}
+function compareByAggregate(){
+  const keyOf=x=>[x.gtin||'',x.lot||'',x.exp||''].join('|');
+  const bAgg=new Map(),pAgg=new Map();
+  bkts.forEach(b=>{const k=keyOf(b);if(!bAgg.has(k))bAgg.set(k,{name:b.name,gtin:b.gtin,lot:b.lot,exp:b.exp,qty:0});bAgg.get(k).qty+=(b.qty||0)});
+  units.forEach(u=>{const k=keyOf(u);if(!pAgg.has(k))pAgg.set(k,{name:u.name,gtin:u.gtin,lot:u.lot,exp:u.exp,qty:0});pAgg.get(k).qty+=1});
+  const matched=[],missing=[],extra=[],diff=[];
+  new Set([...bAgg.keys(),...pAgg.keys()]).forEach(k=>{
+    const b=bAgg.get(k),p=pAgg.get(k),bq=b?b.qty:0,pq=p?p.qty:0;
+    const base={name:(b&&b.name)||(p&&p.name),gtin:(b&&b.gtin)||(p&&p.gtin),lot:(b&&b.lot)||(p&&p.lot),exp:(b&&b.exp)||(p&&p.exp),sysQty:bq,physQty:pq};
+    if(bq&&!pq)missing.push(base);else if(pq&&!bq)extra.push(base);else if(bq===pq)matched.push(base);else diff.push(base);
+  });
+  return{mode:'aggregate',matched,missing,extra,diff,groups:[]};
+}
+function cellFor(it,col){
+  switch(col){
+    case'Seri No':return`<span class="mono" style="font-weight:700">${esc(it.serial||'-')}</span>`;
+    case'Ürün':return esc(it.name||'-');
+    case'GTIN':return`<span class="mono">${esc(it.gtin||'-')}</span>`;
+    case'Lot':return`<span class="mono">${esc(it.lot||'-')}</span>`;
+    case'SKT':return`<span class="mono">${esc(it.exp||'-')}</span>`;
+    case'Sistem':return`<b>${it.sysQty??0}</b>`;
+    case'Fiziki':return`<b>${it.physQty??0}</b>`;
+    case'Fark':{const f=(it.physQty??0)-(it.sysQty??0);const c=f===0?'#16a34a':f<0?'#dc2626':'#ca8a04';return`<b style="color:${c}">${f>0?'+':''}${f}</b>`}
+    default:return'';
+  }
+}
+function renderReport(){
+  const r=report;
+  $('reportKpi').innerHTML=`<div class="k r"><div class="v">${r.missing.length}</div><div class="l">Kayıp</div></div><div class="k y"><div class="v">${r.extra.length}</div><div class="l">Fazla</div></div><div class="k o"><div class="v">${r.diff.length}</div><div class="l">Fark</div></div><div class="k g"><div class="v">${r.matched.length}</div><div class="l">Eşleşen</div></div>`;
+  let html='';
+  if(r.mode==='serial'&&r.groups.length){
+    html+=`<div class="sec">`+r.groups.map(g=>{
+      const d=g.phys-g.sys,st=d===0?'ok':d<0?'miss':'extra',col=d===0?'#16a34a':d<0?'#dc2626':'#ca8a04';
+      return`<div class="prod-summary ${st}"><div class="ph"><span>${esc(g.name)}</span><span style="color:${col}">${d>0?'+':''}${d}</span></div><div class="pnums"><span>${g.sys}</span><span>${g.phys}</span></div>${(g.missingSerials.length||g.extraSerials.length)?`<div class="serial-list">${g.missingSerials.length?`<div>-${g.missingSerials.map(esc).join(', ')}</div>`:''}${g.extraSerials.length?`<div>+${g.extraSerials.map(esc).join(', ')}</div>`:''}</div>`:''}</div>`;
+    }).join('')+'</div>';
+  }
+  const sec=(title,cls,items,cols)=>{
+    const bc=cls==='s-red'?'b-red':cls==='s-yellow'?'b-yellow':cls==='s-orange'?'b-orange':'b-green';
+    if(!items.length)return`<div class="sec ${cls}"><h3>${title} <span class="stat-badge b-green">0</span></h3></div>`;
+    return`<div class="sec ${cls}"><h3>${title} <span class="stat-badge ${bc}">${items.length}</span></h3><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${items.map(it=>`<tr>${cols.map(c=>`<td>${cellFor(it,c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  };
+  const sCols=['Seri No','Ürün','GTIN','Lot','SKT'],aCols=['Ürün','GTIN','Lot','SKT','Sistem','Fiziki','Fark'];
+  html+=r.mode==='serial'?sec('Kayıp','s-red',r.missing,sCols)+sec('Fazla','s-yellow',r.extra,sCols)+sec('Eşleşen','s-green',r.matched,sCols)
+    :sec('Kayıp','s-red',r.missing,aCols)+sec('Fazla','s-yellow',r.extra,aCols)+sec('Fark','s-orange',r.diff,aCols)+sec('Eşleşen','s-green',r.matched,aCols);
+  $('reportBody').innerHTML=html;
+}
+
+function downloadBlob(name,content,type){
+  const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function downloadCSV(filename,rows){
+  const escCsv=v=>{const s=String(v==null?'':v);return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  downloadBlob(filename,'\uFEFF'+rows.map(r=>r.map(escCsv).join(';')).join('\r\n'),'text/csv;charset=utf-8;');
+}
+function exportPhysicalCSV(){if(!units.length){toast('Boş','warn');return}downloadCSV('fiziki_sayim.csv',[['Seri No','GTIN','Ürün','Lot','SKT','Ham Kod']].concat(units.map(u=>[u.serial,u.gtin,u.name,u.lot,u.exp,u.raw])))}
+function exportReportCSV(){
+  if(!report){toast('Boş','warn');return}
+  const rows=[['Durum','Seri No','Ürün','GTIN','Lot','SKT','Sistem','Fiziki','Fark']];
+  [['KAYIP',report.missing],['FAZLA',report.extra],['FARK',report.diff],['ESLESEN',report.matched]].forEach(([lbl,list])=>{
+    list.forEach(it=>rows.push([lbl,it.serial||'',it.name||'',it.gtin||'',it.lot||'',it.exp||'',it.sysQty??0,it.physQty??0,(it.physQty??0)-(it.sysQty??0)]));
+  });
+  downloadCSV('bkts_rapor.csv',rows);
+}
+
+function loadDemoData(){
+  bkts=[
+    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',qty:1,serial:'SN-001'},
+    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',qty:1,serial:'SN-002'},
+    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26B',exp:'15.11.2027',qty:1,serial:'SN-003'},
+    {name:'Abamectin 18 g/L EC',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',qty:1,serial:'SN-101'},
+    {name:'Abamectin 18 g/L EC',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',qty:1,serial:'SN-102'}
+  ];
+  units=[
+    {serial:'SN-001',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',name:'Bakır Oksiklorür 50 WP',raw:'SN-001',time:Date.now()},
+    {serial:'SN-002',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',name:'Bakır Oksiklorür 50 WP',raw:'SN-002',time:Date.now()},
+    {serial:'SN-101',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',name:'Abamectin 18 g/L EC',raw:'SN-101',time:Date.now()},
+    {serial:'SN-102',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',name:'Abamectin 18 g/L EC',raw:'SN-102',time:Date.now()},
+    {serial:'SN-999',gtin:'08690001000038',lot:'L26B',exp:'01.12.2028',name:'Kükürt 80 WG',raw:'SN-999',time:Date.now()}
+  ];
+  saveBkts(); saveUnits(); renderBkts(); renderUnits(); toast('OK','ok');
+}
+
+function handleDecodedText(text){
+  const now=Date.now();
+  if(!text||(text===lastScanText&&now-lastScanAt<1800))return;
+  lastScanText=text; lastScanAt=now; lastRawCode=text;
+  const info=extractFromRaw(text);
+  $('preview').innerHTML=info.serial?`${esc(text).replace(esc(info.serial),`<mark>${esc(info.serial)}</mark>`)}`:esc(text);
+  const res=addUnit(text);
+  if(res.ok){renderUnits();toast(res.unit.serial,'ok')}else toast(res.reason,res.dup?'warn':'err');
+}
+
+let codeReader=null,camStream=null,camTimer=null,camActive=false,lastScanText='',lastScanAt=0;
+function stopCam(){
+  camActive=false;
+  if(camTimer){clearInterval(camTimer);camTimer=null}
+  try{if(codeReader)codeReader.reset()}catch(e){}
+  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+  const v=$('video'); v.srcObject=null;
+  $('camOff').style.display='flex'; $('btnCam').textContent='Kamerayı Başlat'; $('btnCam').className='btn btn-primary';
+}
+async function startCam(){
+  stopCam();
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Kamera API yok','err');return}
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    const v=$('video'); v.srcObject=camStream; await v.play();
+    camActive=true; $('camOff').style.display='none'; $('btnCam').textContent='Kamerayı Durdur'; $('btnCam').className='btn btn-stop';
+
+    if('BarcodeDetector' in window){
+      const det=new BarcodeDetector({formats:['data_matrix','qr_code','code_128','ean_13']});
+      camTimer=setInterval(async()=>{
+        if(!camActive||v.readyState<2)return;
+        try{const codes=await det.detect(v);if(codes&&codes[0]&&codes[0].rawValue)handleDecodedText(codes[0].rawValue)}catch(e){}
+      },350);
+      return;
+    }
+    if(typeof ZXing!=='undefined'){
+      if(!codeReader)codeReader=new ZXing.BrowserMultiFormatReader();
+      codeReader.decodeFromStream(camStream,v,res=>{if(res&&res.getText())handleDecodedText(res.getText())});
+    }else{
+      toast('Okuyucu yok','err');
+    }
+  }catch(e){stopCam();toast(e.message||'Kamera hatası','err')}
+}
+
+function updatePreview(){
+  const raw=$('manSerial').value.trim();
+  if(!raw){$('preview').textContent='—';return}
+  const info=extractFromRaw(raw);
+  $('preview').innerHTML=info.serial?`${esc(raw).replace(esc(info.serial),`<mark>${esc(info.serial)}</mark>`)}`:esc(raw);
+}
+function syncConfigUI(){
+  $('posFields').style.display=config.serialMode==='pos'?'block':'none';
+  $('regexField').style.display=config.serialMode==='regex'?'block':'none';
+}
+function switchTab(name){
+  if(name!=='scan'&&camActive)stopCam();
+  ['scan','bkts','report'].forEach(t=>{$('tab-'+t).classList.toggle('on',t===name);$('tabBtn-'+t).classList.toggle('on',t===name)});
+}
+
+$('tabBtn-scan').onclick=()=>switchTab('scan');
+$('tabBtn-bkts').onclick=()=>switchTab('bkts');
+$('tabBtn-report').onclick=()=>switchTab('report');
+$('btnCam').onclick=()=>camActive?stopCam():startCam();
+$('btnLoadDemo').onclick=loadDemoData;
+$('btnLoadDemoBkts').onclick=()=>{loadDemoData();switchTab('bkts')};
+$('serialMode').onchange=e=>{config.serialMode=e.target.value;saveConfig();syncConfigUI();updatePreview()};
+$('posStart').oninput=e=>{config.posStart=parseInt(e.target.value,10)||0;saveConfig();updatePreview()};
+$('posLen').oninput=e=>{config.posLen=parseInt(e.target.value,10)||1;saveConfig();updatePreview()};
+$('regexPattern').oninput=e=>{config.regexPattern=e.target.value;saveConfig();updatePreview()};
+$('manSerial').oninput=updatePreview;
+$('btnAddManual').onclick=()=>{
+  const raw=$('manSerial').value.trim();
+  const res=addUnit(raw,{serial:raw,gtin:$('manGtin').value,name:$('manName').value,lot:$('manLot').value,exp:$('manExp').value});
+  if(res.ok){renderUnits();$('manSerial').value='';updatePreview();toast(res.unit.serial,'ok')}else toast(res.reason,res.dup?'warn':'err');
+};
+$('btnMatchGtin').onclick=matchAllUnitsByGtin;
+$('btnClearUnits').onclick=()=>{if(!units.length)return;units=[];saveUnits();renderUnits();toast('OK','info')};
+$('tbody').addEventListener('click',e=>{const b=e.target.closest('button[data-act="del"]');if(!b)return;units.splice(+b.dataset.i,1);saveUnits();renderUnits()});
+$('tbody').addEventListener('input',e=>{if(!e.target.classList.contains('nm'))return;const i=+e.target.dataset.name;if(units[i]){units[i].name=e.target.value;saveUnits()}});
+$('btnParsePaste').onclick=()=>{const txt=$('pasteArea').value.trim();if(!txt){toast('Boş','warn');return}processUploadedRows(parseCSV(txt),'CSV')};
+$('btnClearBkts').onclick=()=>{if(!bkts.length)return;bkts=[];saveBkts();renderBkts();$('bktsMapCard').style.display='none';setUploadStatus('info','—')};
+$('btnApplyMap').onclick=applyMap;
+$('btnCompare').onclick=compare;
+$('btnExportReport').onclick=exportReportCSV;
+$('btnExportPhysical').onclick=exportPhysicalCSV;
+$('btnExportJson').onclick=()=>downloadBlob('bkts_yedek.json',JSON.stringify({units,bkts,config},null,2),'application/json');
+$('jsonInput').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{const d=JSON.parse(ev.target.result);if(Array.isArray(d.units))units=d.units;if(Array.isArray(d.bkts))bkts=d.bkts;if(d.config)config=Object.assign(config,d.config);saveUnits();saveBkts();saveConfig();renderUnits();renderBkts();toast('OK','ok')}
+    catch(err){toast('ERR','err')}
+  };
+  r.readAsText(f,'utf-8');e.target.value='';
+};
+$('fileInput').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>processUploadedRows(parseCSV(ev.target.result),f.name);
+  r.onerror=()=>setUploadStatus('err','ERR');
+  r.readAsText(f,'utf-8');e.target.value='';
+};
+
+loadAll();syncConfigUI();renderUnits();renderBkts();
+</script>
+</body>
+</html>
