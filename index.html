@@ -33,6 +33,7 @@
   .btn-ghost{background:#e2e8f0;color:#0f172a}
   .btn-sm{padding:8px 11px;font-size:12px;border-radius:9px}
   .btn-ok{background:#059669;color:#fff;width:100%}
+  .btn-excel{background:#15803d;color:#fff}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .row>*{flex:1;min-width:140px}
   input,select,textarea{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;
@@ -58,6 +59,7 @@
   td{padding:7px 6px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
   tr:last-child td{border-bottom:0}
   .mono{font-family:ui-monospace,monospace;font-size:11px;color:#334155;white-space:nowrap}
+  .raw-cell{font-family:ui-monospace,monospace;font-size:10.5px;color:#475569;word-break:break-all;min-width:120px}
   .del{width:28px;height:28px;border-radius:8px;border:0;background:#fee2e2;color:#b91c1c;
        font-size:13px;font-weight:700;cursor:pointer}
   .empty{text-align:center;color:#94a3b8;font-size:13px;padding:24px 10px}
@@ -199,7 +201,7 @@
       <table>
         <thead><tr>
           <th style="width:28px">#</th><th>Seri No</th><th>Ürün</th>
-          <th>Lot</th><th class="hide-sm">SKT</th><th style="width:32px"></th>
+          <th>Lot</th><th class="hide-sm">SKT</th><th class="hide-sm">Karekod</th><th style="width:32px"></th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -221,7 +223,7 @@
     </div>
     <div class="field" style="margin-top:14px">
       <label>CSV / TSV Yapıştır</label>
-      <textarea id="pasteArea" placeholder="Ürün;GTIN;Lot;SKT;Miktar;Seri No"></textarea>
+      <textarea id="pasteArea" placeholder="Ürün;GTIN;Lot;SKT;Miktar;Seri No;Karekod"></textarea>
       <div class="row" style="margin-top:8px">
         <button class="btn btn-ghost btn-sm" id="btnParsePaste">Ayrıştır</button>
         <button class="btn btn-ghost btn-sm" id="btnLoadDemoBkts">Örnek BKTS</button>
@@ -242,7 +244,7 @@
       <table>
         <thead><tr>
           <th>Ürün</th><th>GTIN</th><th>Lot</th><th class="hide-sm">SKT</th>
-          <th style="text-align:right">Miktar</th><th>Seri No</th>
+          <th style="text-align:right">Miktar</th><th>Seri No</th><th class="hide-sm">Karekod</th>
         </tr></thead>
         <tbody id="bktsTbody"></tbody>
       </table>
@@ -256,6 +258,7 @@
     <h2>Karşılaştırma</h2>
     <div class="row">
       <button class="btn btn-primary" id="btnCompare">Karşılaştır</button>
+      <button class="btn btn-excel btn-sm" id="btnExportExcel" style="flex:0 0 auto">Excel (.xlsx)</button>
       <button class="btn btn-ghost btn-sm" id="btnExportReport" style="flex:0 0 auto">CSV</button>
     </div>
   </div>
@@ -409,7 +412,7 @@ function renderUnits(){
     tb.innerHTML=units.map((u,i)=>{
       const gCount=u.gtin?(gtinIdx.get(u.gtin)||[]).length:0;
       const gTag=u.gtin?`${esc(u.gtin)}${gCount>1?' ('+gCount+')':''}`:'';
-      return `<tr><td style="color:#94a3b8;font-size:10px">${i+1}</td><td class="mono" style="font-weight:700">${esc(u.serial)}</td><td><input class="nm" data-name="${i}" value="${esc(u.name)}" style="width:100%;border:1px solid transparent;background:transparent;padding:5px;font-size:13px;font-weight:600;border-radius:8px"><div style="font-size:10px;color:#94a3b8;font-family:ui-monospace,monospace;padding:0 5px">${gTag}</div></td><td class="mono">${esc(u.lot||'-')}</td><td class="mono hide-sm">${esc(u.exp||'-')}</td><td><button class="del" data-act="del" data-i="${i}">✕</button></td></tr>`;
+      return `<tr><td style="color:#94a3b8;font-size:10px">${i+1}</td><td class="mono" style="font-weight:700">${esc(u.serial)}</td><td><input class="nm" data-name="${i}" value="${esc(u.name)}" style="width:100%;border:1px solid transparent;background:transparent;padding:5px;font-size:13px;font-weight:600;border-radius:8px"><div style="font-size:10px;color:#94a3b8;font-family:ui-monospace,monospace;padding:0 5px">${gTag}</div></td><td class="mono">${esc(u.lot||'-')}</td><td class="mono hide-sm">${esc(u.exp||'-')}</td><td class="raw-cell hide-sm">${esc(u.raw||u.serial||'-')}</td><td><button class="del" data-act="del" data-i="${i}">✕</button></td></tr>`;
     }).join('');
   }
   $('fUnits').textContent=units.length; $('hdrBadge').textContent=units.length+' / '+bkts.length;
@@ -431,7 +434,7 @@ function parseCSV(text){
 function findHeaderRow(rows){
   for(let i=0;i<Math.min(rows.length,80);i++){
     const joined=(rows[i]||[]).map(c=>String(c||'').toLowerCase()).join('|'); let hits=0;
-    if(/gtin/.test(joined))hits++; if(/seri.?no/.test(joined))hits++; if(/karekod/.test(joined))hits++;
+    if(/gtin/.test(joined))hits++; if(/seri.?no/.test(joined))hits++; if(/karekod|raw|gs1/.test(joined))hits++;
     if(/son.?kullan/.test(joined))hits++; if(/şarj|sarj|lot/.test(joined))hits++; if(/bkü|bku/.test(joined))hits++;
     if(hits>=3)return i;
   }
@@ -440,7 +443,15 @@ function findHeaderRow(rows){
 function autoDetectMap(headers){
   const h=headers.map(x=>String(x||'').toLowerCase().trim());
   const find=pats=>{for(const p of pats){const i=h.findIndex(x=>p.test(x)&&x.length>0);if(i>=0)return i}return -1};
-  return{name:find([/bkü/i,/ürün/i,/ad[ıi]/i,/name/i]),gtin:find([/gtin/i,/barkod/i,/ean/i]),lot:find([/şarj|sarj|lot|parti/i]),exp:find([/son.?kullan|skt|exp/i]),qty:find([/miktar|adet|stok|qty/i]),serial:find([/seri.?no|serial/i])};
+  return{
+    name:find([/bkü/i,/ürün/i,/ad[ıi]/i,/name/i]),
+    gtin:find([/gtin/i,/barkod/i,/ean/i]),
+    lot:find([/şarj|sarj|lot|parti/i]),
+    exp:find([/son.?kullan|skt|exp/i]),
+    qty:find([/miktar|adet|stok|qty/i]),
+    serial:find([/seri.?no|serial/i]),
+    raw:find([/karekod|ham.?kod|raw|gs1|datamatrix/i])
+  };
 }
 function loadXLSX(cb){
   if(typeof XLSX!=='undefined'){cb();return}
@@ -491,7 +502,7 @@ function handleFile(file){
   });
 }
 function renderBktsMap(){
-  const fields=[['name','Ürün'],['gtin','GTIN'],['lot','Lot'],['exp','SKT'],['qty','Miktar'],['serial','Seri No']];
+  const fields=[['name','Ürün'],['gtin','GTIN'],['lot','Lot'],['exp','SKT'],['qty','Miktar'],['serial','Seri No'],['raw','Karekod']];
   const sample=bktsRawRows[1]||[];
   $('bktsMapTable').innerHTML=`<table class="map-table"><thead><tr><th>Alan</th><th>Kolon</th><th class="hide-sm">Örnek</th></tr></thead><tbody>`+
     fields.map(([k,lbl])=>{
@@ -506,8 +517,8 @@ function applyMap(){
   bkts=[];
   bktsRawRows.slice(1).forEach(r=>{
     const get=k=>bktsMap[k]<0?'':String(r[bktsMap[k]]||'').trim();
-    const item={name:get('name'),gtin:get('gtin').replace(/\D/g,''),lot:get('lot'),exp:normalizeSKT(get('exp')),qty:parseInt(get('qty'),10)||0,serial:get('serial')};
-    if(item.name||item.gtin||item.serial||item.lot)bkts.push(item);
+    const item={name:get('name'),gtin:get('gtin').replace(/\D/g,''),lot:get('lot'),exp:normalizeSKT(get('exp')),qty:parseInt(get('qty'),10)||0,serial:get('serial'),raw:get('raw')};
+    if(item.name||item.gtin||item.serial||item.lot||item.raw)bkts.push(item);
   });
   saveBkts(); renderBkts(); $('bktsMapCard').style.display='none'; toast(bkts.length+'','ok');
 }
@@ -516,7 +527,7 @@ function renderBkts(){
   if(!bkts.length){$('bktsPreviewCard').style.display='none';return}
   $('bktsPreviewCard').style.display='block'; $('bktsCountBadge').textContent=bkts.length;
   $('bktsModeHint').textContent=bkts.some(b=>b.serial)?'Birim':'Toplam';
-  $('bktsTbody').innerHTML=bkts.slice(0,200).map(b=>`<tr><td>${esc(b.name||'-')}</td><td class="mono">${esc(b.gtin||'-')}</td><td class="mono">${esc(b.lot||'-')}</td><td class="mono hide-sm">${esc(b.exp||'-')}</td><td style="text-align:right;font-weight:700">${b.qty||'-'}</td><td class="mono">${esc(b.serial||'-')}</td></tr>`).join('');
+  $('bktsTbody').innerHTML=bkts.slice(0,200).map(b=>`<tr><td>${esc(b.name||'-')}</td><td class="mono">${esc(b.gtin||'-')}</td><td class="mono">${esc(b.lot||'-')}</td><td class="mono hide-sm">${esc(b.exp||'-')}</td><td style="text-align:right;font-weight:700">${b.qty||'-'}</td><td class="mono">${esc(b.serial||'-')}</td><td class="raw-cell hide-sm">${esc(b.raw||'-')}</td></tr>`).join('');
 }
 
 function compare(){
@@ -529,8 +540,12 @@ function compareBySerial(){
   const bMap=new Map(),pMap=new Map();
   bkts.forEach(b=>{if(b.serial)bMap.set(b.serial,b)}); units.forEach(u=>pMap.set(u.serial,u));
   const matched=[],missing=[],extra=[];
-  bMap.forEach((b,sn)=>{const p=pMap.get(sn);if(!p)missing.push({serial:sn,name:b.name,gtin:b.gtin,lot:b.lot,exp:b.exp,sysQty:1,physQty:0});else matched.push({serial:sn,name:b.name||p.name,gtin:b.gtin||p.gtin,lot:b.lot||p.lot,exp:b.exp||p.exp,sysQty:1,physQty:1})});
-  pMap.forEach((u,sn)=>{if(!bMap.has(sn))extra.push({serial:sn,name:u.name,gtin:u.gtin,lot:u.lot,exp:u.exp,sysQty:0,physQty:1})});
+  bMap.forEach((b,sn)=>{
+    const p=pMap.get(sn);
+    if(!p)missing.push({serial:sn,name:b.name,gtin:b.gtin,lot:b.lot,exp:b.exp,raw:b.raw||'',sysQty:1,physQty:0});
+    else matched.push({serial:sn,name:b.name||p.name,gtin:b.gtin||p.gtin,lot:b.lot||p.lot,exp:b.exp||p.exp,raw:b.raw||p.raw||'',sysQty:1,physQty:1});
+  });
+  pMap.forEach((u,sn)=>{if(!bMap.has(sn))extra.push({serial:sn,name:u.name,gtin:u.gtin,lot:u.lot,exp:u.exp,raw:u.raw||'',sysQty:0,physQty:1})});
   const groups=new Map();
   const ensure=x=>{const k=x.gtin||x.name||'-';if(!groups.has(k))groups.set(k,{name:x.name||x.gtin||'-',sys:0,phys:0,missingSerials:[],extraSerials:[]});return groups.get(k)};
   matched.forEach(x=>{const g=ensure(x);g.sys++;g.phys++}); missing.forEach(x=>{const g=ensure(x);g.sys++;g.missingSerials.push(x.serial)}); extra.forEach(x=>{const g=ensure(x);g.phys++;g.extraSerials.push(x.serial)});
@@ -539,12 +554,12 @@ function compareBySerial(){
 function compareByAggregate(){
   const keyOf=x=>[x.gtin||'',x.lot||'',x.exp||''].join('|');
   const bAgg=new Map(),pAgg=new Map();
-  bkts.forEach(b=>{const k=keyOf(b);if(!bAgg.has(k))bAgg.set(k,{name:b.name,gtin:b.gtin,lot:b.lot,exp:b.exp,qty:0});bAgg.get(k).qty+=(b.qty||0)});
-  units.forEach(u=>{const k=keyOf(u);if(!pAgg.has(k))pAgg.set(k,{name:u.name,gtin:u.gtin,lot:u.lot,exp:u.exp,qty:0});pAgg.get(k).qty+=1});
+  bkts.forEach(b=>{const k=keyOf(b);if(!bAgg.has(k))bAgg.set(k,{name:b.name,gtin:b.gtin,lot:b.lot,exp:b.exp,raw:b.raw||'',qty:0});const g=bAgg.get(k);g.qty+=(b.qty||0);if(!g.raw&&b.raw)g.raw=b.raw});
+  units.forEach(u=>{const k=keyOf(u);if(!pAgg.has(k))pAgg.set(k,{name:u.name,gtin:u.gtin,lot:u.lot,exp:u.exp,raw:u.raw||'',qty:0});const g=pAgg.get(k);g.qty+=1;if(!g.raw&&u.raw)g.raw=u.raw});
   const matched=[],missing=[],extra=[],diff=[];
   new Set([...bAgg.keys(),...pAgg.keys()]).forEach(k=>{
     const b=bAgg.get(k),p=pAgg.get(k),bq=b?b.qty:0,pq=p?p.qty:0;
-    const base={name:(b&&b.name)||(p&&p.name),gtin:(b&&b.gtin)||(p&&p.gtin),lot:(b&&b.lot)||(p&&p.lot),exp:(b&&b.exp)||(p&&p.exp),sysQty:bq,physQty:pq};
+    const base={name:(b&&b.name)||(p&&p.name),gtin:(b&&b.gtin)||(p&&p.gtin),lot:(b&&b.lot)||(p&&p.lot),exp:(b&&b.exp)||(p&&p.exp),raw:(b&&b.raw)||(p&&p.raw)||'',sysQty:bq,physQty:pq};
     if(bq&&!pq)missing.push(base);else if(pq&&!bq)extra.push(base);else if(bq===pq)matched.push(base);else diff.push(base);
   });
   return{mode:'aggregate',matched,missing,extra,diff,groups:[]};
@@ -556,6 +571,7 @@ function cellFor(it,col){
     case'GTIN':return`<span class="mono">${esc(it.gtin||'-')}</span>`;
     case'Lot':return`<span class="mono">${esc(it.lot||'-')}</span>`;
     case'SKT':return`<span class="mono">${esc(it.exp||'-')}</span>`;
+    case'Karekod':return`<span class="raw-cell">${esc(it.raw||'-')}</span>`;
     case'Sistem':return`<b>${it.sysQty??0}</b>`;
     case'Fiziki':return`<b>${it.physQty??0}</b>`;
     case'Fark':{const f=(it.physQty??0)-(it.sysQty??0);const c=f===0?'#16a34a':f<0?'#dc2626':'#ca8a04';return`<b style="color:${c}">${f>0?'+':''}${f}</b>`}
@@ -575,9 +591,9 @@ function renderReport(){
   const sec=(title,cls,items,cols)=>{
     const bc=cls==='s-red'?'b-red':cls==='s-yellow'?'b-yellow':cls==='s-orange'?'b-orange':'b-green';
     if(!items.length)return`<div class="sec ${cls}"><h3>${title} <span class="stat-badge b-green">0</span></h3></div>`;
-    return`<div class="sec ${cls}"><h3>${title} <span class="stat-badge ${bc}">${items.length}</span></h3><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${items.map(it=>`<tr>${cols.map(c=>`<td>${cellFor(it,c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    return`<div class="sec ${cls}"><h3>${title} <span class="stat-badge ${bc}">${items.length}</span></h3><div style="overflow-x:auto"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${items.map(it=>`<tr>${cols.map(c=>`<td>${cellFor(it,c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
   };
-  const sCols=['Seri No','Ürün','GTIN','Lot','SKT'],aCols=['Ürün','GTIN','Lot','SKT','Sistem','Fiziki','Fark'];
+  const sCols=['Seri No','Ürün','GTIN','Lot','SKT','Karekod'],aCols=['Ürün','GTIN','Lot','SKT','Karekod','Sistem','Fiziki','Fark'];
   html+=r.mode==='serial'?sec('Kayıp','s-red',r.missing,sCols)+sec('Fazla','s-yellow',r.extra,sCols)+sec('Eşleşen','s-green',r.matched,sCols)
     :sec('Kayıp','s-red',r.missing,aCols)+sec('Fazla','s-yellow',r.extra,aCols)+sec('Fark','s-orange',r.diff,aCols)+sec('Eşleşen','s-green',r.matched,aCols);
   $('reportBody').innerHTML=html;
@@ -592,30 +608,71 @@ function downloadCSV(filename,rows){
   const escCsv=v=>{const s=String(v==null?'':v);return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   downloadBlob(filename,'\uFEFF'+rows.map(r=>r.map(escCsv).join(';')).join('\r\n'),'text/csv;charset=utf-8;');
 }
-function exportPhysicalCSV(){if(!units.length){toast('Boş','warn');return}downloadCSV('fiziki_sayim.csv',[['Seri No','GTIN','Ürün','Lot','SKT','Ham Kod']].concat(units.map(u=>[u.serial,u.gtin,u.name,u.lot,u.exp,u.raw])))}
+function buildReportRows(){
+  const rows=[['Durum','Seri No','Ürün','GTIN','Lot','SKT','Karekod','Sistem','Fiziki','Fark']];
+  [['KAYIP',report.missing],['FAZLA',report.extra],['FARK',report.diff],['ESLESEN',report.matched]].forEach(([lbl,list])=>{
+    list.forEach(it=>rows.push([lbl,it.serial||'',it.name||'',it.gtin||'',it.lot||'',it.exp||'',it.raw||'',it.sysQty??0,it.physQty??0,(it.physQty??0)-(it.sysQty??0)]));
+  });
+  return rows;
+}
+function exportPhysicalCSV(){if(!units.length){toast('Boş','warn');return}downloadCSV('fiziki_sayim.csv',[['Seri No','GTIN','Ürün','Lot','SKT','Karekod']].concat(units.map(u=>[u.serial,u.gtin,u.name,u.lot,u.exp,u.raw])))}
 function exportReportCSV(){
   if(!report){toast('Boş','warn');return}
-  const rows=[['Durum','Seri No','Ürün','GTIN','Lot','SKT','Sistem','Fiziki','Fark']];
-  [['KAYIP',report.missing],['FAZLA',report.extra],['FARK',report.diff],['ESLESEN',report.matched]].forEach(([lbl,list])=>{
-    list.forEach(it=>rows.push([lbl,it.serial||'',it.name||'',it.gtin||'',it.lot||'',it.exp||'',it.sysQty??0,it.physQty??0,(it.physQty??0)-(it.sysQty??0)]));
+  downloadCSV('bkts_rapor.csv',buildReportRows());
+}
+function exportReportExcel(){
+  if(!report){toast('Önce karşılaştırın','warn');return}
+  loadXLSX(err=>{
+    if(err){
+      toast('Excel kütüphanesi yok, CSV indiriliyor','warn');
+      exportReportCSV();
+      return;
+    }
+    try{
+      const wb=XLSX.utils.book_new();
+      const summaryRows=[
+        ['Kategori','Adet'],
+        ['Kayıp',report.missing.length],
+        ['Fazla',report.extra.length],
+        ['Fark',report.diff.length],
+        ['Eşleşen',report.matched.length],
+        ['Fiziki Toplam',units.length],
+        ['BKTS Toplam',bkts.length]
+      ];
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(summaryRows),'Özet');
+      const hdr=['Seri No','Ürün','GTIN','Lot','SKT','Karekod','Sistem','Fiziki','Fark'];
+      const toSheet=list=>XLSX.utils.aoa_to_sheet([hdr].concat(list.map(it=>[
+        it.serial||'',it.name||'',it.gtin||'',it.lot||'',it.exp||'',it.raw||'',
+        it.sysQty??0,it.physQty??0,(it.physQty??0)-(it.sysQty??0)
+      ])));
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(buildReportRows()),'Tümü');
+      if(report.missing.length)XLSX.utils.book_append_sheet(wb,toSheet(report.missing),'Kayıp');
+      if(report.extra.length)XLSX.utils.book_append_sheet(wb,toSheet(report.extra),'Fazla');
+      if(report.diff.length)XLSX.utils.book_append_sheet(wb,toSheet(report.diff),'Fark');
+      if(report.matched.length)XLSX.utils.book_append_sheet(wb,toSheet(report.matched),'Eşleşen');
+      XLSX.writeFile(wb,'bkts_rapor.xlsx');
+      toast('Excel indirildi','ok');
+    }catch(ex){
+      toast('Excel hatası, CSV indiriliyor','warn');
+      exportReportCSV();
+    }
   });
-  downloadCSV('bkts_rapor.csv',rows);
 }
 
 function loadDemoData(){
   bkts=[
-    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',qty:1,serial:'SN-001'},
-    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',qty:1,serial:'SN-002'},
-    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26B',exp:'15.11.2027',qty:1,serial:'SN-003'},
-    {name:'Abamectin 18 g/L EC',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',qty:1,serial:'SN-101'},
-    {name:'Abamectin 18 g/L EC',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',qty:1,serial:'SN-102'}
+    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',qty:1,serial:'SN-001',raw:'010869000100001421SN-0011727063010L26A'},
+    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',qty:1,serial:'SN-002',raw:'010869000100001421SN-0021727063010L26A'},
+    {name:'Bakır Oksiklorür 50 WP',gtin:'08690001000014',lot:'L26B',exp:'15.11.2027',qty:1,serial:'SN-003',raw:'010869000100001421SN-0031727111510L26B'},
+    {name:'Abamectin 18 g/L EC',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',qty:1,serial:'SN-101',raw:'010869000100002121SN-1011727091510L25C'},
+    {name:'Abamectin 18 g/L EC',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',qty:1,serial:'SN-102',raw:'010869000100002121SN-1021727091510L25C'}
   ];
   units=[
-    {serial:'SN-001',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',name:'Bakır Oksiklorür 50 WP',raw:'SN-001',time:Date.now()},
-    {serial:'SN-002',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',name:'Bakır Oksiklorür 50 WP',raw:'SN-002',time:Date.now()},
-    {serial:'SN-101',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',name:'Abamectin 18 g/L EC',raw:'SN-101',time:Date.now()},
-    {serial:'SN-102',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',name:'Abamectin 18 g/L EC',raw:'SN-102',time:Date.now()},
-    {serial:'SN-999',gtin:'08690001000038',lot:'L26B',exp:'01.12.2028',name:'Kükürt 80 WG',raw:'SN-999',time:Date.now()}
+    {serial:'SN-001',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',name:'Bakır Oksiklorür 50 WP',raw:'010869000100001421SN-0011727063010L26A',time:Date.now()},
+    {serial:'SN-002',gtin:'08690001000014',lot:'L26A',exp:'30.06.2027',name:'Bakır Oksiklorür 50 WP',raw:'010869000100001421SN-0021727063010L26A',time:Date.now()},
+    {serial:'SN-101',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',name:'Abamectin 18 g/L EC',raw:'010869000100002121SN-1011727091510L25C',time:Date.now()},
+    {serial:'SN-102',gtin:'08690001000021',lot:'L25C',exp:'15.09.2027',name:'Abamectin 18 g/L EC',raw:'010869000100002121SN-1021727091510L25C',time:Date.now()},
+    {serial:'SN-999',gtin:'08690001000038',lot:'L26B',exp:'01.12.2028',name:'Kükürt 80 WG',raw:'010869000100003821SN-9991728120110L26B',time:Date.now()}
   ];
   saveBkts(); saveUnits(); renderBkts(); renderUnits(); toast('OK','ok');
 }
@@ -703,6 +760,7 @@ $('btnParsePaste').onclick=()=>{const txt=$('pasteArea').value.trim();if(!txt){t
 $('btnClearBkts').onclick=()=>{if(!bkts.length)return;bkts=[];saveBkts();renderBkts();$('bktsMapCard').style.display='none';setUploadStatus('info','—')};
 $('btnApplyMap').onclick=applyMap;
 $('btnCompare').onclick=compare;
+$('btnExportExcel').onclick=exportReportExcel;
 $('btnExportReport').onclick=exportReportCSV;
 $('btnExportPhysical').onclick=exportPhysicalCSV;
 $('btnExportJson').onclick=()=>downloadBlob('bkts_yedek.json',JSON.stringify({units,bkts,config},null,2),'application/json');
