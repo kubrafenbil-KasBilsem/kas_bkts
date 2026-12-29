@@ -151,14 +151,8 @@
       <button class="btn btn-ghost btn-sm" id="btnLoadDemo">Örnek Veri</button>
     </h2>
     <div class="row">
-      <div class="field">
-        <label>Seri No / GS1</label>
-        <input id="manSerial" placeholder="SN-001">
-      </div>
-      <div class="field">
-        <label>GTIN</label>
-        <input id="manGtin" placeholder="08690001000014">
-      </div>
+      <div class="field"><label>Seri No / GS1</label><input id="manSerial" placeholder="SN-001"></div>
+      <div class="field"><label>GTIN</label><input id="manGtin" placeholder="08690001000014"></div>
     </div>
     <div class="row">
       <div class="field"><label>Ürün Adı</label><input id="manName"></div>
@@ -200,10 +194,7 @@
 
   <div class="card">
     <h2>Sayım Listesi</h2>
-    <div class="field">
-      <label>Varsayılan Ürün Adı</label>
-      <input id="currentProduct">
-    </div>
+    <div class="field"><label>Varsayılan Ürün Adı</label><input id="currentProduct"></div>
     <div style="overflow-x:auto">
       <table>
         <thead><tr>
@@ -221,9 +212,9 @@
   <div class="card">
     <h2>BKTS İçe Aktar</h2>
     <div class="field">
-      <label>CSV / TSV / TXT Dosyası</label>
+      <label>Excel (.xlsx / .xls) veya CSV / TSV</label>
       <label class="file-btn btn btn-primary">
-        <input type="file" id="fileInput" accept=".csv,.txt,.tsv">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
         <span>Dosya Seç</span>
       </label>
       <div class="upload-status" id="uploadStatus"></div>
@@ -358,7 +349,11 @@ function expToDate(v){
 }
 function normalizeSKT(v){
   if(v==null||v==='')return '';
-  if(v instanceof Date)return String(v.getDate()).padStart(2,'0')+'.'+String(v.getMonth()+1).padStart(2,'0')+'.'+v.getFullYear();
+  if(v instanceof Date&&!isNaN(v.getTime()))return String(v.getDate()).padStart(2,'0')+'.'+String(v.getMonth()+1).padStart(2,'0')+'.'+v.getFullYear();
+  if(typeof v==='number'&&v>43831&&v<73050){
+    const d=new Date((v-25569)*86400*1000);
+    if(!isNaN(d.getTime()))return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'+d.getUTCFullYear();
+  }
   const s=String(v).trim();
   const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if(m)return m[3]+'.'+m[2]+'.'+m[1];
@@ -447,10 +442,53 @@ function autoDetectMap(headers){
   const find=pats=>{for(const p of pats){const i=h.findIndex(x=>p.test(x)&&x.length>0);if(i>=0)return i}return -1};
   return{name:find([/bkü/i,/ürün/i,/ad[ıi]/i,/name/i]),gtin:find([/gtin/i,/barkod/i,/ean/i]),lot:find([/şarj|sarj|lot|parti/i]),exp:find([/son.?kullan|skt|exp/i]),qty:find([/miktar|adet|stok|qty/i]),serial:find([/seri.?no|serial/i])};
 }
+function loadXLSX(cb){
+  if(typeof XLSX!=='undefined'){cb();return}
+  const cdns=[
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+    'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'
+  ];
+  let i=0;
+  (function next(){
+    if(i>=cdns.length){cb(new Error('XLSX kütüphanesi yüklenemedi'));return}
+    const s=document.createElement('script');
+    s.src=cdns[i++];
+    s.onload=()=>cb();
+    s.onerror=next;
+    document.head.appendChild(s);
+  })();
+}
 function processUploadedRows(rows,label){
-  const hi=findHeaderRow(rows); if(hi<0){setUploadStatus('err','—');return}
+  const hi=findHeaderRow(rows); if(hi<0){setUploadStatus('err','Başlık bulunamadı');return}
   bktsRawHeaders=rows[hi].map(h=>String(h||'').trim()); bktsRawRows=[rows[hi],...rows.slice(hi+1)];
   bktsMap=autoDetectMap(bktsRawHeaders); renderBktsMap(); setUploadStatus('ok',`${label}: <b>${bktsRawRows.length-1}</b>`);
+}
+function handleFile(file){
+  if(!file)return;
+  const name=file.name||'dosya',ext=name.split('.').pop().toLowerCase();
+  setUploadStatus('info',esc(name));
+  if(['csv','txt','tsv'].includes(ext)){
+    const r=new FileReader();
+    r.onload=ev=>processUploadedRows(parseCSV(ev.target.result),name);
+    r.onerror=()=>setUploadStatus('err','ERR');
+    r.readAsText(file,'utf-8');
+    return;
+  }
+  loadXLSX(err=>{
+    if(err){setUploadStatus('warn','Excel okuyucu yüklenemedi; CSV/TSV yapıştırın.');toast('CDN','warn');return}
+    const r=new FileReader();
+    r.onload=ev=>{
+      try{
+        const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array',cellDates:true});
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+        processUploadedRows(rows,name);
+      }catch(ex){setUploadStatus('err','Excel okunamadı')}
+    };
+    r.onerror=()=>setUploadStatus('err','ERR');
+    r.readAsArrayBuffer(file);
+  });
 }
 function renderBktsMap(){
   const fields=[['name','Ürün'],['gtin','GTIN'],['lot','Lot'],['exp','SKT'],['qty','Miktar'],['serial','Seri No']];
@@ -677,13 +715,7 @@ $('jsonInput').onchange=e=>{
   };
   r.readAsText(f,'utf-8');e.target.value='';
 };
-$('fileInput').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  const r=new FileReader();
-  r.onload=ev=>processUploadedRows(parseCSV(ev.target.result),f.name);
-  r.onerror=()=>setUploadStatus('err','ERR');
-  r.readAsText(f,'utf-8');e.target.value='';
-};
+$('fileInput').onchange=e=>{handleFile(e.target.files[0]);e.target.value=''};
 
 loadAll();syncConfigUI();renderUnits();renderBkts();
 </script>
